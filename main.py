@@ -1,0 +1,87 @@
+import numpy as np
+
+data = np.loadtxt("gielda.txt", dtype=str, delimiter=",", ndmin=2)
+
+def decision_table():
+    xa = data[:, :-1]
+    d = data[:, -1]
+
+    # Conditionals count
+    xa_len = xa.shape[1]
+    xa_values = []
+    for i in range(0, xa_len):
+        xa_value = np.unique(xa[:, i], return_counts=True)
+        xa_values.append(xa_value)
+
+    # Decision count
+    d_values = np.unique(d, return_counts=True)
+
+    # Decisions for conditionals
+    ad = []
+    for i in range(xa_len):
+        values, numbers = np.unique(xa[:, i], return_counts=True)
+
+        for value in values:
+            mask = xa[:, i] == value
+            decision = d[mask]
+            word, number = np.unique(decision, return_counts=True)
+            wn = list(zip(word, number))
+            vwn = (value, wn)
+            ad.append(vwn)
+
+    return xa_values, d_values, ad
+
+def entropy():
+    _, d_values, ad = decision_table()
+
+    #Decision entropy
+    d_sum = sum(d_values[1])
+    d_probability = []
+
+    for i in range(len(d_values[0])):
+        pd = d_values[1][i] / d_sum
+        d_probability.append(pd)
+
+    d_entropy = -sum(p * np.log2(p) for p in d_probability)
+
+    #Decision for conditionals entropy
+    ad_count = len(ad)
+
+    """Decision frequency"""
+    ad_frequency = []
+    for i in range(0, ad_count):
+        ad_decisions = ad[i][1]
+        ad_value_count = 0
+        for j in ad_decisions:
+            ad_decision_count = j[1]
+            ad_value_count += ad_decision_count
+
+        ad_value_frequency = [ad[i][0], ad_value_count]
+        ad_frequency.append(ad_value_frequency)
+
+    """Decision probability"""
+    ad_probability = []
+    for i in range(0, ad_count):
+        ad_prob_num = []
+        for j in ad[i][1]:
+            pd = j[1] / ad_frequency[i][1]
+            ad_prob_num.append((j[0], pd))
+        ad_probability.append((ad[i][0], ad_prob_num))
+
+    """Decision entropy"""
+    ad_entropy = []
+    for i in range(len(ad_probability)):
+        ad_entropy_sum = 0
+
+        for j in ad_probability[i][1]:
+            pad = j[1]
+
+            if pad > 0:
+                ad_entropy_sum += pad * np.log2(pad)
+
+        ad_entropy_value = -ad_entropy_sum
+        ad_entropy.append((ad_probability[i][0], ad_entropy_value))
+
+    return d_entropy, ad_entropy
+
+
