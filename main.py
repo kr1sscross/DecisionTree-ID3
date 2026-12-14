@@ -84,4 +84,38 @@ def entropy():
 
     return d_entropy, ad_entropy
 
+def information_function():
+    xa_values, _, _ = decision_table()
+    _, ad_entropy = entropy()
+    t = sum(xa_values[0][1])
+
+    """Entropy attach to conditionals"""
+    xa_flat = []
+    for i in xa_values:
+        flat_val = []
+
+        for j in range(len(i[0])):
+            val = i[0][j]
+            cnt = i[1][j]
+            val_entropy = 0
+
+            for k in ad_entropy:
+                if val == k[0]:
+                    val_entropy = k[1]
+
+            flat_val.append((val, cnt, val_entropy))
+
+        xa_flat.append(flat_val)
+
+    """Conditional entropy"""
+    xa_entropy = []
+    for i in xa_flat:
+        sum_ent = 0
+        for j in range(len(i)):
+            num = (i[j][1] / t) * i[j][2]
+            sum_ent += num
+        xa_entropy.append(sum_ent)
+
+    return xa_entropy
+
 
