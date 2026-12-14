@@ -118,4 +118,13 @@ def information_function():
 
     return xa_entropy
 
+def information_gain():
+    d_entropy, _ = entropy()
+    xa_entropy = information_function()
 
+    gain = []
+    for i in xa_entropy:
+        num = d_entropy - i
+        gain.append(num)
+
+    return gain
