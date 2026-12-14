@@ -128,3 +128,43 @@ def information_gain():
         gain.append(num)
 
     return gain
+
+def information_split():
+    xa_values, _, _ = decision_table()
+    t = sum(xa_values[0][1])
+
+    """Conditionals prepare"""
+    xa_flat = []
+
+    for i in xa_values:
+        flat_val = []
+
+        for j in range(len(i[0])):
+            val = i[0][j]
+            cnt = i[1][j]
+
+            flat_val.append((val, cnt))
+
+        xa_flat.append(flat_val)
+
+    """Split calculation"""
+    split = []
+
+    for i in xa_flat:
+        result = 0
+        for j in range(len(i)):
+            p = i[j][1] / t
+            result -= p * np.log2(p)
+        split.append(result)
+
+    return split
+
+def gain_ratio():
+    gain = information_gain()
+    split = information_split()
+
+    ratio = []
+    for i in range(len(gain)):
+        ratio.append(gain[i] / split[i])
+
+    return ratio
