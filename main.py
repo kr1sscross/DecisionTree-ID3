@@ -1,41 +1,49 @@
+import re
 import numpy as np
 
-data = np.loadtxt("gielda.txt", dtype=str, delimiter=",", ndmin=2)
+with open("data/gielda.txt", "r", encoding="utf-8") as f:
+    rows = [re.split(r"[,;\s]+", line.strip()) for line in f if line.strip()]
 
-def decision_table():
-    xa = data[:, :-1]
-    d = data[:, -1]
+data = np.array(rows, dtype=str, ndmin=2)
 
-    # Conditionals count
-    xa_len = xa.shape[1]
+xa = data[:, :-1]
+d = data[:, -1]
+
+def decision_table(sub_xa=xa, sub_d=d):
+    #Conditionals count
+    xa_len = sub_xa.shape[1]
     xa_values = []
-    for i in range(0, xa_len):
-        xa_value = np.unique(xa[:, i], return_counts=True)
+
+    for i in range(xa_len):
+        val, cnt = np.unique(sub_xa[:, i], return_counts=True)
+        xa_value = [i, dict(zip(val, cnt))]
         xa_values.append(xa_value)
 
-    # Decision count
-    d_values = np.unique(d, return_counts=True)
+    #Decision count
+    d_values = np.unique(sub_d, return_counts=True)
 
-    # Decisions for conditionals
+    #Decisions for conditionals
     ad = []
     for i in range(xa_len):
-        values, numbers = np.unique(xa[:, i], return_counts=True)
+        values, numbers = np.unique(sub_xa[:, i], return_counts=True)
 
         for value in values:
-            mask = xa[:, i] == value
-            decision = d[mask]
+            mask = sub_xa[:, i] == value
+            decision = sub_d[mask]
             word, number = np.unique(decision, return_counts=True)
             wn = list(zip(word, number))
-            vwn = (value, wn)
+            vwn = ((i, value), wn)
             ad.append(vwn)
 
     return xa_values, d_values, ad
 
-def entropy():
-    _, d_values, ad = decision_table()
+def entropy(dt=None):
+    if dt is None:
+        dt = decision_table()
+    _, d_values, ad = dt
 
     #Decision entropy
-    d_sum = sum(d_values[1])
+    d_sum = np.sum(d_values[1])
     d_probability = []
 
     for i in range(len(d_values[0])):
@@ -47,7 +55,7 @@ def entropy():
     #Decision for conditionals entropy
     ad_count = len(ad)
 
-    """Decision frequency"""
+    #Decision frequency
     ad_frequency = []
     for i in range(0, ad_count):
         ad_decisions = ad[i][1]
@@ -59,7 +67,7 @@ def entropy():
         ad_value_frequency = [ad[i][0], ad_value_count]
         ad_frequency.append(ad_value_frequency)
 
-    """Decision probability"""
+    #Decision probability
     ad_probability = []
     for i in range(0, ad_count):
         ad_prob_num = []
@@ -68,7 +76,7 @@ def entropy():
             ad_prob_num.append((j[0], pd))
         ad_probability.append((ad[i][0], ad_prob_num))
 
-    """Decision entropy"""
+    #Decision entropy
     ad_entropy = []
     for i in range(len(ad_probability)):
         ad_entropy_sum = 0
@@ -84,30 +92,30 @@ def entropy():
 
     return d_entropy, ad_entropy
 
-def information_function():
-    xa_values, _, _ = decision_table()
-    _, ad_entropy = entropy()
-    t = sum(xa_values[0][1])
+def information_function(dt=None):
+    if dt is None:
+        dt = decision_table()
+    xa_values, _, _ = dt
+    _, ad_entropy = entropy(dt)
+    t = np.sum(list(xa_values[0][1].values()))
 
-    """Entropy attach to conditionals"""
+    #Entropy attach to conditionals
     xa_flat = []
-    for i in xa_values:
+    for i, j in xa_values:
         flat_val = []
 
-        for j in range(len(i[0])):
-            val = i[0][j]
-            cnt = i[1][j]
+        for val, cnt in j.items():
             val_entropy = 0
 
             for k in ad_entropy:
-                if val == k[0]:
+                if (i, val) == k[0]:
                     val_entropy = k[1]
 
             flat_val.append((val, cnt, val_entropy))
 
         xa_flat.append(flat_val)
 
-    """Conditional entropy"""
+    #Conditional entropy
     xa_entropy = []
     for i in xa_flat:
         sum_ent = 0
@@ -118,9 +126,11 @@ def information_function():
 
     return xa_entropy
 
-def information_gain():
-    d_entropy, _ = entropy()
-    xa_entropy = information_function()
+def information_gain(dt=None):
+    if dt is None:
+        dt = decision_table()
+    d_entropy, _ = entropy(dt)
+    xa_entropy = information_function(dt)
 
     gain = []
     for i in xa_entropy:
@@ -129,25 +139,24 @@ def information_gain():
 
     return gain
 
-def information_split():
-    xa_values, _, _ = decision_table()
-    t = sum(xa_values[0][1])
+def information_split(dt=None):
+    if dt is None:
+        dt = decision_table()
+    xa_values, _, _ = dt
+    t = np.sum(list(xa_values[0][1].values()))
 
-    """Conditionals prepare"""
+    #Conditionals prepare
     xa_flat = []
 
-    for i in xa_values:
+    for i, j in xa_values:
         flat_val = []
 
-        for j in range(len(i[0])):
-            val = i[0][j]
-            cnt = i[1][j]
-
+        for val, cnt in j.items():
             flat_val.append((val, cnt))
 
         xa_flat.append(flat_val)
 
-    """Split calculation"""
+    #Split calculation
     split = []
 
     for i in xa_flat:
@@ -159,12 +168,128 @@ def information_split():
 
     return split
 
-def gain_ratio():
-    gain = information_gain()
-    split = information_split()
+def gain_ratio(dt=None):
+    if dt is None:
+        dt = decision_table()
+    gain = information_gain(dt)
+    split = information_split(dt)
 
     ratio = []
     for i in range(len(gain)):
-        ratio.append(gain[i] / split[i])
+        ratio.append(gain[i] / split[i] if split[i] > 1e-12 else 0)
 
     return ratio
+
+
+def decision_tree(sub_xa=xa, sub_d=d, attrs=None):
+    if attrs is None:
+        attrs = list(range(sub_xa.shape[1]))
+
+    dt = decision_table(sub_xa, sub_d)
+    xa_values, d_values, _ = dt
+    ds, cnt = d_values
+
+    if len(ds) == 1:
+        return str(ds[0])
+
+    if len(attrs) == 0:
+        return str(ds[np.argmax(cnt)])
+
+    #Best attribute selection
+    ratio = gain_ratio(dt)
+    best_attr = int(np.argmax(ratio))
+
+    if ratio[best_attr] <= 1e-9:
+        return str(ds[np.argmax(cnt)])
+
+    sel_attr = attrs[best_attr]
+    tree = {}
+
+    remaining_attrs = attrs[:best_attr] + attrs[best_attr + 1:]
+    reduced_xa = np.delete(sub_xa, best_attr, axis=1)
+
+    #Subtree build
+    for value in xa_values[best_attr][1].keys():
+        mask = sub_xa[:, best_attr] == value
+        tree[str(value)] = decision_tree(
+            reduced_xa[mask],
+            sub_d[mask],
+            remaining_attrs
+        )
+
+    return sel_attr, tree
+
+def print_info():
+    #Decision entropy
+    de, _ = entropy()
+    print(f"Info(T) = {de}")
+
+    print()
+
+    #Conditional entropy
+    ce = information_function()
+    for idx, i in enumerate(ce, start=1):
+        print(f"Info(a{idx},T) = {i}")
+
+    print()
+
+    #Gain
+    g = information_gain()
+    for idx, i in enumerate(g, start=1):
+        print(f"Gain(a{idx},T) = {i}")
+
+    print()
+
+    #Split info
+    si = information_split()
+    for idx, i in enumerate(si, start=1):
+        print(f"SplitInfo(a{idx},T) = {i}")
+
+    print()
+
+    #Gain ratio
+    gr = gain_ratio()
+    for idx, i in enumerate(gr, start=1):
+        print(f"GainRatio(a{idx},T) = {i}")
+
+    print()
+
+def print_tree():
+    tree = decision_tree()
+
+    #One leaf tree
+    if not isinstance(tree, tuple):
+        print(f"-> {tree}")
+        return
+
+    stack: list[tuple[tuple | str, str, str]] = [(tree, "", "")]
+
+    while stack:
+        node, pad, tag = stack.pop()
+
+        #Print fragment
+        if not isinstance(node, tuple):
+            print(f"{pad}{tag}{node}")
+            continue
+
+        #Current decision node
+        idx, br = node
+        print(f"{pad}{tag}[a{idx + 1}]")
+
+        #LIFO
+        items = list(br.items())
+        for i in range(len(items) - 1, -1, -1):
+            val, sub = items[i]
+            is_last = (i == len(items) - 1)
+            br_c = "└── " if is_last else "├── "
+            n_pad = pad + ("    " if is_last else "│   ")
+
+            if isinstance(sub, tuple):
+                stack.append((sub, n_pad, ""))
+                stack.append((f"{val}:", pad, br_c))
+            else:
+                stack.append((f"{val} -> {sub}", pad, br_c))
+
+if __name__ == "__main__":
+    print_info()
+    print_tree()

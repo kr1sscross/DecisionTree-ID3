@@ -2,10 +2,4 @@
 
 ---
 
-Small project involving building a decision tree.
-
----
-
-## To do:
-
-- Decision tree levels
+Implementation of a decision tree algorithm in Python using Numpy, built without external machine learning libraries. 
